@@ -167,3 +167,69 @@ export interface RirPrescription {
   recommendedSets: number;
   weightMultiplier: number;
 }
+
+export type MealSource = 'photo' | 'voice' | 'barcode' | 'template' | 'manual';
+
+export interface MacroPer100g {
+  kcal: number;
+  protein: number;
+  fat: number;
+  carbs: number;
+}
+
+export interface MealItem {
+  name: string;
+  grams: number;
+  kcal: number;
+  protein: number;
+  fat: number;
+  carbs: number;
+  per100g?: MacroPer100g;
+}
+
+export interface MealLog {
+  id?: number;
+  date: string; // YYYY-MM-DD
+  createdAt: string;
+  title: string;
+  source: MealSource;
+  items: MealItem[];
+  totalKcal: number;
+  totalProtein: number;
+  totalFat: number;
+  totalCarbs: number;
+  confidence?: 'low' | 'medium' | 'high';
+}
+
+export interface FoodCacheItem {
+  id: string;
+  name: string;
+  barcode?: string;
+  defaultGrams: number;
+  kcalPer100g: number;
+  proteinPer100g: number;
+  fatPer100g: number;
+  carbsPer100g: number;
+  isTemplate: boolean;
+  updatedAt: string;
+}
+
+export type NutritionGoalMode = 'recomp' | 'cut' | 'maintain' | 'bulk';
+
+export interface NutritionTarget {
+  date: string; // YYYY-MM-DD (PK)
+  goalMode: NutritionGoalMode;
+  targetKcal: number;
+  targetProtein: number;
+  targetFat: number;
+  targetCarbs: number;
+  estimatedTdee: number;
+  trendWeightKg?: number;
+}
+
+export interface WeightLog {
+  date: string; // YYYY-MM-DD (PK)
+  weightKg: number;
+  createdAt: string;
+}
+

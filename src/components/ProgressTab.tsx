@@ -11,16 +11,28 @@ import {
 } from 'lucide-react';
 import { db, exportAllDataJson, importAllDataJson } from '../db/database';
 import { BUILTIN_PROGRAMS } from '../data/programs';
-import { rotateMesocycleProgram } from '../engine/trainingEngine';
-import type { AppSettings, ProgramPreset, WorkoutSession } from '../types/fitness';
+import { computeTrendWeight } from '../engine/nutritionEngine';
+import { getTodayIsoDate, rotateMesocycleProgram } from '../engine/trainingEngine';
+import type {
+  AppSettings,
+  ProgramPreset,
+  WeightLog,
+  WorkoutSession,
+} from '../types/fitness';
 
 interface ProgressTabProps {
   settings: AppSettings;
   program: ProgramPreset;
   sessions: WorkoutSession[];
+  weightLogs: WeightLog[];
 }
 
-export function ProgressTab({ settings, program, sessions }: ProgressTabProps) {
+export function ProgressTab({
+  settings,
+  program,
+  sessions,
+  weightLogs,
+}: ProgressTabProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [weightInput, setWeightInput] = useState(String(settings.bodyWeightKg));
@@ -74,9 +86,21 @@ export function ProgressTab({ settings, program, sessions }: ProgressTabProps) {
   async function handleSaveWeight() {
     const val = Number(weightInput);
     if (!Number.isFinite(val) || val < 35 || val > 200) return;
-    await db.settings.update('singleton', { bodyWeightKg: val });
-    showToast('Вес обновлён');
+    const rounded = Math.round(val * 10) / 10;
+    const today = getTodayIsoDate();
+    await db.settings.update('singleton', { bodyWeightKg: rounded });
+    await db.weightLogs.put({
+      date: today,
+      weightKg: rounded,
+      createdAt: new Date().toISOString(),
+    });
+    showToast(`Вес записан: ${rounded} кг`);
   }
+
+  const trendWeight = computeTrendWeight(weightLogs);
+  const recentWeights = [...weightLogs]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 7);
 
   async function handleExport() {
     const json = await exportAllDataJson();
@@ -263,11 +287,19 @@ export function ProgressTab({ settings, program, sessions }: ProgressTabProps) {
       <section className="rounded-2xl border border-zinc-800 bg-zinc-900/80 p-4 space-y-3">
         <h2 className="text-sm font-semibold text-zinc-100">Настройки и бэкап</h2>
         <div className="flex items-center justify-between gap-2">
-          <label className="text-xs text-zinc-400">Текущий вес (кг)</label>
+          <div>
+            <label className="text-xs text-zinc-400">Вес сегодня (кг)</label>
+            {trendWeight !== undefined && (
+              <p className="text-[11px] text-emerald-400 tabular-nums">
+                Тренд (EMA): {trendWeight} кг
+              </p>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <input
               type="number"
               inputMode="decimal"
+              step="0.1"
               value={weightInput}
               onChange={(e) => setWeightInput(e.target.value)}
               className="w-20 rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-center tabular-nums text-sm text-zinc-100"
@@ -281,6 +313,19 @@ export function ProgressTab({ settings, program, sessions }: ProgressTabProps) {
             </button>
           </div>
         </div>
+
+        {recentWeights.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {recentWeights.map((w) => (
+              <span
+                key={w.date}
+                className="rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-1 text-[10px] tabular-nums text-zinc-400"
+              >
+                {w.date.slice(5)}: <strong className="text-zinc-200">{w.weightKg}</strong>
+              </span>
+            ))}
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-2">
           <button

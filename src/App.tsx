@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, initDefaultSettings } from './db/database';
+import { db, initDefaultSettings, initNutritionDefaults } from './db/database';
 import { BUILTIN_PROGRAMS, UPPER_LOWER_FULL_55 } from './data/programs';
 import { getTodayIsoDate } from './engine/trainingEngine';
 import { BottomNav, type TabId } from './components/BottomNav';
@@ -23,13 +23,19 @@ export default function App() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    void initDefaultSettings().then(() => setReady(true));
+    void initDefaultSettings()
+      .then((s) => initNutritionDefaults(db, s.bodyWeightKg))
+      .then(() => setReady(true));
   }, []);
 
   const settings = useLiveQuery(() => db.settings.get('singleton'), []);
   const sessions = useLiveQuery(() => db.sessions.toArray(), []) ?? [];
   const customPrograms = useLiveQuery(() => db.customPrograms.toArray(), []) ?? [];
   const allRoutines = useLiveQuery(() => db.routines.toArray(), []) ?? [];
+  const mealLogs = useLiveQuery(() => db.mealLogs.toArray(), []) ?? [];
+  const foodCache = useLiveQuery(() => db.foodCache.toArray(), []) ?? [];
+  const nutritionTargets = useLiveQuery(() => db.nutritionTargets.toArray(), []) ?? [];
+  const weightLogs = useLiveQuery(() => db.weightLogs.toArray(), []) ?? [];
   const today = getTodayIsoDate();
   const todayRoutine = allRoutines.find((r) => r.date === today);
 
@@ -79,9 +85,22 @@ export default function App() {
             onWorkoutSaved={() => {}}
           />
         )}
-        {activeTab === 'nutrition' && <NutritionTab settings={settings} />}
+        {activeTab === 'nutrition' && (
+          <NutritionTab
+            settings={settings}
+            mealLogs={mealLogs}
+            foodCache={foodCache}
+            nutritionTargets={nutritionTargets}
+            weightLogs={weightLogs}
+          />
+        )}
         {activeTab === 'progress' && (
-          <ProgressTab settings={settings} program={program} sessions={sessions} />
+          <ProgressTab
+            settings={settings}
+            program={program}
+            sessions={sessions}
+            weightLogs={weightLogs}
+          />
         )}
       </main>
       <BottomNav active={activeTab} onChange={setActiveTab} />
